@@ -19,6 +19,11 @@ struct Runtime<Device::Type::kHygon>
   using Error = cudaError_t;
 
   using Stream = cudaStream_t;
+  // Callback must not invoke runtime APIs or wait on later stream work.
+  static constexpr auto LaunchHostFunc = [](Stream stream, void (*fn)(void*),
+                                            void* data) {
+    return cudaLaunchHostFunc(stream, fn, data);
+  };
 
   using Graph = cudaGraph_t;
 
