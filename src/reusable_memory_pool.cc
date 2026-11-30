@@ -1,9 +1,15 @@
 #include <infini/rt/device_guard.h>
 #include <infini/rt/reusable_memory_pool.h>
 
+#if defined(WITH_HYGON)
+#include <cuda_runtime.h>
+#endif
+
 #include <algorithm>
 #include <cstdint>
 #include <cstdio>
+#include <cstdlib>
+#include <cstring>
 #include <limits>
 #include <mutex>
 #include <stdexcept>
@@ -16,6 +22,17 @@
 
 namespace infini::rt {
 namespace {
+runtime::Error create_pool_stream(runtime::Stream* target, bool nonblocking) {
+#if defined(WITH_HYGON)
+  if (nonblocking) {
+    cudaStream_t native = nullptr;
+    const auto status = cudaStreamCreateWithFlags(&native, cudaStreamNonBlocking);
+    *target = reinterpret_cast<runtime::Stream>(native);
+    return static_cast<runtime::Error>(status);
+  }
+#endif
+  return runtime::StreamCreate(target);
+}
 void check(runtime::Error status, const char* operation) {
   if (status != runtime::kSuccess)
     throw std::runtime_error(std::string(operation) +
@@ -72,7 +89,17 @@ struct ReusableMemoryPool::State {
     if (device_.type() == Device::Type::kCount)
       throw std::invalid_argument("invalid pool device type");
     DeviceGuard guard{device_.type(), device_.index(), true};
-    const auto status = runtime::StreamCreate(&stream_);
+    // Opt-in only: callers must establish cross-stream dependencies explicitly.
+    // Preserve legacy default-stream ordering unless the process requests this
+    // Hygon execution profile. Do not change priorities or allocation lifetime.
+    const char* queue_mode = std::getenv("INFINIRT_POOL_NONBLOCKING");
+    if (queue_mode && std::strcmp(queue_mode, "0") != 0 &&
+        std::strcmp(queue_mode, "1") != 0)
+      throw std::invalid_argument("INFINIRT_POOL_NONBLOCKING must be 0 or 1");
+    const bool nonblocking = device_.type() == Device::Type::kHygon &&
+                             queue_mode && std::strcmp(queue_mode, "1") == 0;
+    // The existing backend flags API retains the normal execution priority.
+    const auto status = create_pool_stream(&stream_, nonblocking);
     if (status != runtime::kSuccess && stream_ != nullptr) {
       warn(runtime::StreamDestroy(stream_), "partial stream destroy");
       stream_ = nullptr;

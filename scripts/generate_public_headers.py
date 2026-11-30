@@ -257,6 +257,8 @@ using Stream = typename generated_detail::DefaultErrorRuntime::Stream;
 
 using Event = void*;
 
+using HostFunction = void (*)(void*);
+
 {graph_declarations}
 using MemcpyKind = std::remove_cv_t<
     decltype(generated_detail::DefaultErrorRuntime::kMemcpyHostToHost)>;
@@ -404,6 +406,7 @@ _PUBLIC_RUNTIME_FUNCTIONS = (
         (_Param("Stream", "stream"), _Param("int*", "priority")),
         allow_unsupported=True,
     ),
+    _Function("Error", "LaunchHostFunc", (_Param("Stream", "stream"), _Param("HostFunction", "fn"), _Param("void*", "data")), allow_unsupported=True),
     _Function("Error", "StreamDestroy", (_Param("Stream", "stream"),)),
     _Function("Error", "StreamSynchronize", (_Param("Stream", "stream"),)),
     _Function(

@@ -55,6 +55,12 @@ struct Runtime<Device::Type::kCpu> : RuntimeBase<Runtime<Device::Type::kCpu>> {
     return kSuccess;
   }
 
+  static Error LaunchHostFunc(Stream, void (*fn)(void*), void* data) {
+    if (!fn) return kErrorInvalidValue;
+    fn(data);
+    return kSuccess;
+  }
+
   static Error DeviceSynchronize() { return kSuccess; }
 
   static Error Malloc(void** ptr, std::size_t size) {
