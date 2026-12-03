@@ -22,8 +22,20 @@
 
 namespace infini::rt {
 namespace {
-runtime::Error create_pool_stream(runtime::Stream* target, bool nonblocking) {
+runtime::Error create_pool_stream(runtime::Stream* target, bool nonblocking, bool high_priority) {
 #if defined(WITH_HYGON)
+  if (high_priority) {
+    int least = 0, greatest = 0;
+    const auto range_status = cudaDeviceGetStreamPriorityRange(&least, &greatest);
+    if (range_status != cudaSuccess)
+      return static_cast<runtime::Error>(range_status);
+    cudaStream_t native = nullptr;
+    const auto status = cudaStreamCreateWithPriority(
+        &native, nonblocking ? cudaStreamNonBlocking : cudaStreamDefault,
+        greatest);
+    *target = reinterpret_cast<runtime::Stream>(native);
+    return static_cast<runtime::Error>(status);
+  }
   if (nonblocking) {
     cudaStream_t native = nullptr;
     const auto status = cudaStreamCreateWithFlags(&native, cudaStreamNonBlocking);
@@ -91,15 +103,22 @@ struct ReusableMemoryPool::State {
     DeviceGuard guard{device_.type(), device_.index(), true};
     // Opt-in only: callers must establish cross-stream dependencies explicitly.
     // Preserve legacy default-stream ordering unless the process requests this
-    // Hygon execution profile. Do not change priorities or allocation lifetime.
+    // Hygon execution profile. Allocation lifetime remains unchanged.
     const char* queue_mode = std::getenv("INFINIRT_POOL_NONBLOCKING");
     if (queue_mode && std::strcmp(queue_mode, "0") != 0 &&
         std::strcmp(queue_mode, "1") != 0)
       throw std::invalid_argument("INFINIRT_POOL_NONBLOCKING must be 0 or 1");
     const bool nonblocking = device_.type() == Device::Type::kHygon &&
                              queue_mode && std::strcmp(queue_mode, "1") == 0;
-    // The existing backend flags API retains the normal execution priority.
-    const auto status = create_pool_stream(&stream_, nonblocking);
+    // Serving priority is opt-in and chosen once for this pool's lifetime.
+    // CPU pools and all other backends retain their existing queue behavior.
+    const char* queue_priority = std::getenv("INFINIRT_POOL_PRIORITY");
+    if (queue_priority && std::strcmp(queue_priority, "normal") != 0 &&
+        std::strcmp(queue_priority, "high") != 0)
+      throw std::invalid_argument("INFINIRT_POOL_PRIORITY must be normal or high");
+    const bool high_priority = device_.type() == Device::Type::kHygon &&
+        queue_priority && std::strcmp(queue_priority, "high") == 0;
+    const auto status = create_pool_stream(&stream_, nonblocking, high_priority);
     if (status != runtime::kSuccess && stream_ != nullptr) {
       warn(runtime::StreamDestroy(stream_), "partial stream destroy");
       stream_ = nullptr;
