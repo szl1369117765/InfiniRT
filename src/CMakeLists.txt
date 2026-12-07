@@ -1,5 +1,6 @@
 add_library(infinirt SHARED)
 add_library(InfiniRT::infinirt ALIAS infinirt)
+target_link_libraries(infinirt PRIVATE ${CMAKE_DL_LIBS})
 
 function(_infinirt_use_backend_runtime include_dirs link_libraries)
     add_library(InfiniRT::BackendRuntime INTERFACE IMPORTED GLOBAL)

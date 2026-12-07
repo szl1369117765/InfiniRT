@@ -9,6 +9,7 @@
 
 #include "native/cuda/hygon/device_.h"
 #include "native/cuda/runtime_.h"
+#include <infini/rt/profiling.h>
 
 namespace infini::rt::runtime {
 
@@ -118,8 +119,12 @@ struct Runtime<Device::Type::kHygon>
     return cudaStreamSynchronize(std::forward<decltype(args)>(args)...);
   };
 
-  static constexpr auto StreamWaitEvent = [](auto&&... args) {
-    return cudaStreamWaitEvent(std::forward<decltype(args)>(args)...);
+  static constexpr auto StreamWaitEvent = [](Stream stream, Event event, unsigned int flags) {
+    namespace prof = ::infini::rt::profiling;
+    prof::Span span(prof::Operation::kStreamWaitEvent, event, stream);
+    const auto status = cudaStreamWaitEvent(stream, event, flags);
+    span.SetStatus(static_cast<int>(status));
+    return status;
   };
 
   static constexpr auto EventCreate = [](auto&&... args) {
@@ -130,16 +135,29 @@ struct Runtime<Device::Type::kHygon>
     return cudaEventCreateWithFlags(std::forward<decltype(args)>(args)...);
   };
 
-  static constexpr auto EventRecord = [](auto&&... args) {
-    return cudaEventRecord(std::forward<decltype(args)>(args)...);
+  static constexpr auto EventRecord = [](Event event, Stream stream) {
+    namespace prof = ::infini::rt::profiling;
+    prof::Span span(prof::Operation::kEventRecord, event, stream);
+    const auto status = cudaEventRecord(event, stream);
+    span.SetStatus(static_cast<int>(status));
+    return status;
   };
 
-  static constexpr auto EventQuery = [](auto&&... args) {
-    return cudaEventQuery(std::forward<decltype(args)>(args)...);
+  static constexpr auto EventQuery = [](Event event) {
+    namespace prof = ::infini::rt::profiling;
+    prof::Span span(prof::Operation::kEventQuery, event, nullptr);
+    const auto status = cudaEventQuery(event);
+    span.SetVariant(status == cudaErrorNotReady ? 1 : 0);
+    span.SetStatus(static_cast<int>(status));
+    return status;
   };
 
-  static constexpr auto EventSynchronize = [](auto&&... args) {
-    return cudaEventSynchronize(std::forward<decltype(args)>(args)...);
+  static constexpr auto EventSynchronize = [](Event event) {
+    namespace prof = ::infini::rt::profiling;
+    prof::Span span(prof::Operation::kEventSynchronize, event, nullptr);
+    const auto status = cudaEventSynchronize(event);
+    span.SetStatus(static_cast<int>(status));
+    return status;
   };
 
   static constexpr auto EventDestroy = [](auto&&... args) {
@@ -172,15 +190,23 @@ struct Runtime<Device::Type::kHygon>
 
   static constexpr auto GraphInstantiate = [](GraphExec* graph_exec,
                                               Graph graph) {
-    return cudaGraphInstantiate(graph_exec, graph);
+    namespace prof = ::infini::rt::profiling;
+    prof::Span span(prof::Operation::kGraphInstantiate, graph);
+    const auto status = cudaGraphInstantiate(graph_exec, graph);
+    span.SetStatus(static_cast<int>(status));
+    return status;
   };
 
   static constexpr auto GraphExecDestroy = [](auto&&... args) {
     return cudaGraphExecDestroy(std::forward<decltype(args)>(args)...);
   };
 
-  static constexpr auto GraphLaunch = [](auto&&... args) {
-    return cudaGraphLaunch(std::forward<decltype(args)>(args)...);
+  static constexpr auto GraphLaunch = [](GraphExec graph, Stream stream) {
+    namespace prof = ::infini::rt::profiling;
+    prof::Span span(prof::Operation::kGraphLaunch, graph, stream);
+    const auto status = cudaGraphLaunch(graph, stream);
+    span.SetStatus(static_cast<int>(status));
+    return status;
   };
 };
 

@@ -40,6 +40,7 @@ function(add_infini_rt_backend_graph_test backend device_type supports_graph_cap
 endfunction()
 
 add_infini_rt_test(test_smoke test_smoke.cc)
+add_infini_rt_test(test_profiling_collector test_profiling_collector.cc)
 add_infini_rt_test(test_core test_core.cc)
 add_infini_rt_test(test_device_guard test_device_guard.cc)
 add_infini_rt_test(test_small_vector test_small_vector.cc)
@@ -83,6 +84,7 @@ endif()
 
 if(WITH_HYGON)
     add_infini_rt_test(test_hygon_stream_priority test_stream_priority.cc)
+    add_infini_rt_test(test_hygon_profiling test_hygon_profiling.cc)
     set(INFINI_RT_TEST_HAS_RUNTIME_BACKEND ON)
     add_infini_rt_backend_runtime_test(
         HYGON infini::rt::Device::Type::kHygon
