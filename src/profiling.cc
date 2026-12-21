@@ -206,6 +206,9 @@ const char* Name(Operation operation) noexcept {
     case Operation::kCacheWrite: return "hygon_cache_write";
     case Operation::kDynamicShape: return "hygon_dynamic_shape";
     case Operation::kGraphInstantiate: return "hygon_graph_instantiate";
+    case Operation::kKernelLaunch: return "hygon_kernel_launch";
+    case Operation::kAsyncComplete: return "hygon_async_complete";
+    case Operation::kChunkComplete: return "hygon_chunk_complete";
     default: return "unknown";
   }
 }

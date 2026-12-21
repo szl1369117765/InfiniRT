@@ -40,6 +40,10 @@ enum class Operation {
   kCacheWrite,
   kDynamicShape,
   kGraphInstantiate,
+  // Append to preserve every existing INFPROF1 operation code.
+  kKernelLaunch,
+  kAsyncComplete,
+  kChunkComplete,
   kCount,
 };
 
